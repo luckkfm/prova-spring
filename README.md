@@ -1,36 +1,57 @@
 # Leque de Vagas API
 
-API REST do Leque de Vagas, feita em Spring Boot para a disciplina de Introdução ao Spring Boot. Ela guarda as vagas, as empresas que publicam essas vagas e as pessoas cadastradas. O front-end que consome os dados é o [lequedevagas-web](https://github.com/Um-Leque-de-Tecnologia/lequedevagas-web).
+API REST do Leque de Vagas, feita em Spring Boot para a disciplina de Introdução ao Spring Boot. Ela guarda as vagas, as empresas que publicam essas vagas, as tecnologias que cada vaga pede, as pessoas cadastradas e as candidaturas delas. O front-end que consome os dados é o [lequedevagas-web](https://github.com/Um-Leque-de-Tecnologia/lequedevagas-web).
 
-Este README cobre a entrega da 1ª etapa: CRUD completo, DTOs, validação, tratamento de erros, camadas separadas e entidades JPA com banco H2.
+Este README cobre a 2ª etapa: a API rodando num PostgreSQL (Supabase), com as tabelas ligadas (aula 07) e as buscas, contagens e paginação feitas no banco, além de transações (aula 08).
+
+## Quem fez cada frente
+
+| Frente | Recurso | Pessoa |
+| --- | --- | --- |
+| 1 | Vaga: CRUD, tecnologias, paginação | _preencher_ |
+| 2 | Empresa: CRUD, vagas da empresa, busca por nome | _preencher_ |
+| 3 | Pessoa e candidaturas: CRUD, lote, apagar com transação | _preencher_ |
+| 4 | Busca e estatísticas no banco | _preencher_ |
 
 ## Tecnologias
 
 - Java 21
 - Spring Boot 4.1.1 (Web MVC, Validation, Data JPA)
-- H2 em memória
+- PostgreSQL no Supabase (H2 em memória quando não há `.env`)
 - Maven Wrapper
 
 ## Como rodar
 
-Precisa ter o JDK 21 instalado.
+Precisa do JDK 21.
 
-```bash
-./mvnw spring-boot:run     # Linux e macOS
-mvnw.cmd spring-boot:run   # Windows
-```
+1. Crie o `.env` a partir do modelo e preencha com os dados do **seu** banco no Supabase (Connect → Session pooler):
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   ```properties
+   DB_URL=jdbc:postgresql://aws-0-sa-east-1.pooler.supabase.com:5432/postgres
+   DB_USER=postgres.SEU-PROJETO
+   DB_PASSWORD=a-senha-do-banco
+   ```
+
+   O `.env` está no `.gitignore` e **nunca** vai para o GitHub: ele tem a senha do banco. O `application.properties` lê o arquivo com `spring.config.import=optional:file:.env[.properties]`.
+
+2. Suba a API:
+
+   ```bash
+   ./mvnw spring-boot:run     # Linux e macOS
+   mvnw.cmd spring-boot:run   # Windows
+   ```
 
 A API sobe em `http://localhost:8081`.
 
-O banco é criado do zero toda vez que a aplicação sobe, e o arquivo `src/main/resources/data.sql` carrega 5 empresas, 12 vagas e 6 pessoas.
+Num projeto novo do Supabase, as tabelas nascem sozinhas (`ddl-auto=update`) e a carga em `src/main/resources/dados/` entra na primeira subida (`spring.sql.init.mode=always`): 5 empresas, 12 vagas, 10 tecnologias, 6 pessoas e 4 candidaturas. Cada arquivo só insere o que ainda não está lá, então reiniciar a API não duplica nada nem apaga o que foi gravado.
 
-Para olhar as tabelas, abra `http://localhost:8081/h2-console` e entre com:
+Sem `.env`, a API sobe num H2 em memória (modo PostgreSQL), com a mesma carga. Serve para testar rápido, mas nada fica salvo entre uma subida e outra. Console em `http://localhost:8081/h2-console`, JDBC URL `jdbc:h2:mem:vagas`, usuário `sa`, senha vazia.
 
-| Campo | Valor |
-| --- | --- |
-| JDBC URL | `jdbc:h2:mem:vagas` |
-| User Name | `sa` |
-| Password | (vazio) |
+O Supabase grátis pausa o projeto depois de uma semana parado. Se a subida parar na conexão com o banco, abra o painel e clique em Restore.
 
 ## Organização
 
@@ -38,44 +59,53 @@ Todas as classes ficam no pacote `br.edu.faculdade.vagas`, separadas por respons
 
 | Camada | Classes | Papel |
 | --- | --- | --- |
-| Controller | `VagaController`, `EmpresaController`, `PessoaController`, `BuscaController`, `EstatisticasController` | recebe a requisição HTTP e devolve o status certo |
-| Service | `VagaService`, `EmpresaService`, `PessoaService`, `BuscaService`, `EstatisticasService` | regras de negócio e conversão entre entidade e DTO |
-| Repository | `VagaRepository`, `EmpresaRepository`, `PessoaRepository` | acesso ao banco com Spring Data JPA |
-| Entidade | `Vaga`, `Empresa`, `Pessoa` | tabelas `vagas`, `empresas` e `pessoas` |
-| DTO | `*Entrada` e `*Resposta` | o que o cliente envia e o que a API devolve |
+| Controller | `VagaController`, `EmpresaController`, `PessoaController`, `CandidaturaController`, `BuscaController`, `EstatisticasController` | recebe a requisição HTTP e devolve o status certo |
+| Service | `VagaService`, `EmpresaService`, `PessoaService`, `CandidaturaService`, `BuscaService`, `EstatisticasService` | regras de negócio, transações e conversão entre entidade e DTO |
+| Repository | `VagaRepository`, `EmpresaRepository`, `PessoaRepository`, `TecnologiaRepository`, `CandidaturaRepository` | acesso ao banco com Spring Data JPA |
+| Entidade | `Vaga`, `Empresa`, `Tecnologia`, `Pessoa`, `Candidatura` | tabelas `vagas`, `empresas`, `tecnologias`, `vaga_tecnologias`, `pessoas` e `candidaturas` |
+| DTO | `*Entrada`, `*Resposta`, `Pagina`, `Contagem`, `LoteDeCandidaturas` | o que o cliente envia e o que a API devolve |
 | Erros | `TratadorDeErros` e as exceções | respostas de erro no formato Problem Details |
 
-A entidade nunca sai pelo controller. O cliente manda um `*Entrada`, sem id, e recebe um `*Resposta`. Cada vaga pertence a uma empresa (`@ManyToOne`), e a vaga é criada informando o `empresaSlug`.
+### As relações
+
+| Relação | Tipo | Por quê |
+| --- | --- | --- |
+| Vaga → Empresa | `@ManyToOne` (dona da coluna `empresa_id`) e `@OneToMany(mappedBy)` do outro lado | muitas vagas para uma empresa; sem cascade, para apagar uma empresa não levar vagas e candidaturas junto |
+| Vaga ↔ Tecnologia | `@ManyToMany` com a tabela `vaga_tecnologias` | o vínculo só guarda as duas chaves; `Set` porque a mesma tecnologia duas vezes não faz sentido |
+| Pessoa ↔ Vaga | entidade `Candidatura` com dois `@ManyToOne` | o vínculo tem dado próprio (`criadaEm`); o unique no par `(pessoa_id, vaga_id)` impede candidatura repetida no banco |
+
+A entidade nunca sai pelo controller: o cliente recebe sempre um DTO achatado, o que evita JSON circular. Todas as relações são LAZY, e quem precisa delas busca junto com `@EntityGraph`. O `open-in-view` está desligado, então uma relação lida fora do service vira erro na hora, e não um N+1 escondido.
 
 ## Rotas
 
-### Vagas
+### Vagas (frente 1)
 
 | Método | Rota | Sucesso | Erros |
 | --- | --- | --- | --- |
-| GET | `/vagas` | 200 | |
+| GET | `/vagas?page=&size=&sort=` | 200, paginado | 400 (`sort` por campo que não existe) |
 | GET | `/vagas/{id}` | 200 | 400, 404 |
-| POST | `/vagas` | 201 + `Location` | 400, 422 |
-| PUT | `/vagas/{id}` | 200 | 400, 404, 422 |
-| DELETE | `/vagas/{id}` | 204 | 404 |
-| GET | `/vagas/busca?area=&senioridade=&aceitaIniciante=` | 200 | 400 |
-| GET | `/estatisticas` | 200 | |
+| POST | `/vagas` | 201 + `Location` | 400 |
+| PUT | `/vagas/{id}` | 200 | 400, 404 |
+| DELETE | `/vagas/{id}` | 204 | 404, 409 (vaga com candidaturas) |
 
-Os três filtros da busca são opcionais e podem ser combinados. Busca sem resultado devolve 200 com lista vazia.
+A paginação começa em `page=0`, com 5 por página e ordenada por `id` quando nada vem. O `size` tem teto de 20 (`spring.data.web.pageable.max-page-size`): pedir mais não é erro, vem o teto.
 
-### Empresas
+As tecnologias vão no POST e no PUT pelo nome (`"tecnologias": ["Java", "Spring Boot"]`), sem diferenciar maiúsculas nem espaços. Nome que não está no catálogo é 400. O PUT troca o conjunto inteiro e não chama `save`: o Hibernate compara a vaga lida com a alterada e escreve o `update` sozinho (dirty checking).
+
+### Empresas (frente 2)
 
 | Método | Rota | Sucesso | Erros |
 | --- | --- | --- | --- |
-| GET | `/empresas` | 200 | |
+| GET | `/empresas?nome=` | 200 | |
 | GET | `/empresas/{slug}` | 200 | 404 |
+| GET | `/empresas/{slug}/vagas` | 200 | 404 |
 | POST | `/empresas` | 201 + `Location` | 400, 409 |
 | PUT | `/empresas/{slug}` | 200 | 400, 404, 409 |
 | DELETE | `/empresas/{slug}` | 204 | 404, 409 |
 
-Empresa é identificada pelo slug. Não dá para apagar uma empresa que ainda tem vagas.
+`?nome=aur` filtra no banco com `like`, sem diferenciar maiúsculas. Uma empresa com vagas não se apaga: o 409 diz quantas vagas ela tem, contadas com `count` no banco.
 
-### Pessoas
+### Pessoas e candidaturas (frente 3)
 
 | Método | Rota | Sucesso | Erros |
 | --- | --- | --- | --- |
@@ -83,17 +113,60 @@ Empresa é identificada pelo slug. Não dá para apagar uma empresa que ainda te
 | GET | `/pessoas/{id}` | 200 | 400, 404 |
 | POST | `/pessoas` | 201 + `Location` | 400, 409 |
 | PUT | `/pessoas/{id}` | 200 | 400, 404, 409 |
-| DELETE | `/pessoas/{id}` | 204 | 404 |
+| DELETE | `/pessoas/{id}` | 204, com as candidaturas | 404 |
+| GET | `/pessoas/{id}/candidaturas` | 200 | 404 |
+| POST | `/pessoas/{id}/candidaturas` | 201 + `Location` | 400, 404, 409 |
+| POST | `/pessoas/{id}/candidaturas/lote` | 201 | 400, 404, 409 |
+| DELETE | `/pessoas/{id}/candidaturas/{candidaturaId}` | 204 | 404 |
 
-O e-mail é único, sem diferenciar maiúsculas de minúsculas.
+O lote (`{ "vagaIds": [6, 7] }`) é uma transação: se uma vaga não existe ou se repete, nenhuma candidatura fica gravada. Apagar uma pessoa apaga as candidaturas dela com um único `delete ... where pessoa_id = ?` (`@Modifying @Query`), na mesma transação do delete da pessoa.
 
-## Validação
+### Busca e estatísticas (frente 4)
 
-| Recurso | Regras |
-| --- | --- |
-| Vaga | `titulo`, `area`, `senioridade` e `empresaSlug` obrigatórios; `titulo` até 120 caracteres; `descricao` até 1000; `aceitaIniciante` vira `false` se não vier |
-| Empresa | `nome` e `slug` obrigatórios; `slug` só com letras minúsculas, números e hífen |
-| Pessoa | todos os campos obrigatórios; `email` precisa ser um e-mail válido |
+| Método | Rota | Sucesso | Erros |
+| --- | --- | --- | --- |
+| GET | `/vagas/busca?area=&senioridade=&aceitaIniciante=&empresa=&tecnologia=` | 200 | 400 |
+| GET | `/estatisticas` | 200 | |
+
+Os cinco filtros são opcionais e combináveis, e todos ficam no `where` de um `@Query` em JPQL. Cada um vira `(:x is null or ...)`, e os de texto ganham `cast(:x as String)`, porque no PostgreSQL um parâmetro `null` chega sem tipo e `lower(bytea)` não existe. O filtro de tecnologia usa `exists`, e não `join`: com `join`, uma vaga sem nenhuma tecnologia sumiria da busca mesmo sem esse filtro. As estatísticas são contadas pelo banco com `group by`, e o resultado vem num record `Contagem` (`select new`).
+
+## Mudanças de contrato
+
+| Rota | Antes (1ª etapa) | Agora |
+| --- | --- | --- |
+| `GET /vagas` | uma lista `[ ... ]` com todas as vagas | um objeto `{ "conteudo": [...], "pagina", "tamanho", "totalDeElementos", "totalDePaginas" }`, 5 por página |
+| `VagaResposta` | sem tecnologias | com `"tecnologias": [...]`, em ordem alfabética |
+| `GET /estatisticas` | `porArea` e `porSenioridade` | também `porEmpresa` |
+| `POST`/`PUT /vagas` com empresa que não existe | 422 | 400, com o erro no campo `empresaSlug` |
+
+Quem consome a API (o front-end) precisa ler `conteudo` no `GET /vagas`.
+
+## Quanto atravessa a rede (frente 4)
+
+Para cada rota, quantas vagas vieram do banco para a resposta sair:
+
+| Rota | Aula 05 | Aula 08 |
+| --- | --- | --- |
+| `GET /vagas/busca?area=Dados` | 12 vagas para devolver 3 | 3 |
+| `GET /estatisticas` | 12 vagas para contar | 0, só números |
+| `GET /vagas` | as 12, sempre | uma página (5 por padrão, no máximo 20) |
+
+## Quantos SQLs cada rota faz
+
+Contados no log (`Hibernate:`), com a carga inicial:
+
+| Rota | SQLs | O que são |
+| --- | --- | --- |
+| `GET /vagas` | 2 | a página (com join de empresa e tecnologias, `offset ... fetch first`) e o `count` |
+| `GET /vagas/1` | 1 | a vaga com empresa e tecnologias |
+| `GET /vagas/busca?area=Dados` | 1 | um select com o `where` dos filtros |
+| `GET /estatisticas` | 5 | `count`, `count` de iniciantes e três `group by` |
+| `GET /pessoas/1/candidaturas` | 2 | a pessoa existe? e as candidaturas com vaga e empresa |
+| `GET /empresas/coral-labs/vagas` | 2 | a empresa, e as vagas dela com join (na aula 07 eram 4) |
+| `DELETE /empresas/aurora-tech` | 2 | a empresa e o `count` das vagas (409) |
+| `DELETE /pessoas/1` | 3 | a pessoa, um delete das candidaturas, o delete da pessoa |
+
+Sem o `@EntityGraph`, cada vaga custaria mais um select para a empresa e outro para as tecnologias: o N+1.
 
 ## Erros
 
@@ -101,12 +174,11 @@ Todo erro volta como `application/problem+json`:
 
 | Status | Quando |
 | --- | --- |
-| 400 | campo inválido, JSON malformado ou id que não é número |
+| 400 | campo inválido, JSON malformado, id que não é número, `sort` por campo que não existe, ou um campo que aponta para algo que não existe (empresa, tecnologia, vaga) |
 | 404 | recurso não encontrado |
-| 409 | slug ou e-mail repetido, ou empresa com vagas sendo apagada |
-| 422 | vaga apontando para uma empresa que não existe |
+| 409 | slug, e-mail ou candidatura repetidos; empresa com vagas ou vaga com candidaturas sendo apagada |
 
-Exemplo de `POST /vagas` com corpo vazio:
+Exemplo de `POST /vagas` com uma tecnologia que não existe:
 
 ```json
 {
@@ -114,36 +186,13 @@ Exemplo de `POST /vagas` com corpo vazio:
   "status": 400,
   "detail": "Um ou mais campos estão inválidos.",
   "instance": "/vagas",
-  "campos": {
-    "titulo": "o título é obrigatório",
-    "area": "a área é obrigatória",
-    "senioridade": "a senioridade é obrigatória",
-    "empresaSlug": "o slug da empresa é obrigatório"
-  }
+  "campos": { "tecnologias": "não existe a tecnologia Cobol" }
 }
 ```
 
 ## Coleção de requisições
 
-Todas as chamadas estão em [`requisicoes.http`](requisicoes.http), incluindo os casos de erro. No IntelliJ é só abrir o arquivo e clicar no botão de executar ao lado de cada requisição. No VS Code precisa da extensão REST Client.
-
-Alguns exemplos com `curl`:
-
-```bash
-curl http://localhost:8081/vagas
-
-curl http://localhost:8081/vagas/busca?aceitaIniciante=true
-
-curl -i -X POST http://localhost:8081/vagas \
-  -H "Content-Type: application/json" \
-  -d '{"titulo":"Dev Java Pleno","area":"Back-end","senioridade":"Pleno","empresaSlug":"tucano-systems"}'
-
-curl -i -X PUT http://localhost:8081/pessoas/1 \
-  -H "Content-Type: application/json" \
-  -d '{"nome":"Ana Nogueira","email":"ana@exemplo.com","area":"Dados","senioridade":"Pleno"}'
-
-curl -i -X DELETE http://localhost:8081/empresas/aurora-tech
-```
+Todas as chamadas estão em [`requisicoes.http`](requisicoes.http), separadas por frente e com o status esperado no título. Rode de cima para baixo, uma vez, com o banco recém-carregado: no PostgreSQL o que se cria ou apaga fica gravado, então numa segunda rodada alguns status mudam. No IntelliJ é só clicar no botão de executar ao lado de cada requisição. No VS Code precisa da extensão REST Client.
 
 Resposta de `GET /vagas/1`:
 
@@ -157,7 +206,8 @@ Resposta de `GET /vagas/1`:
   "local": "Remoto",
   "aceitaIniciante": true,
   "empresaSlug": "aurora-tech",
-  "empresaNome": "Aurora Tech"
+  "empresaNome": "Aurora Tech",
+  "tecnologias": ["Next.js", "React", "TypeScript"]
 }
 ```
 
@@ -168,7 +218,8 @@ Resposta de `GET /estatisticas`:
   "totalDeVagas": 12,
   "aceitamIniciante": 7,
   "porArea": { "Back-end": 3, "Dados": 3, "Front-end": 4, "Mobile": 2 },
-  "porSenioridade": { "Estágio": 2, "Júnior": 6, "Pleno": 4 }
+  "porSenioridade": { "Estágio": 2, "Júnior": 6, "Pleno": 4 },
+  "porEmpresa": { "aurora-tech": 3, "coral-labs": 2, "mareh-digital": 2, "nuvem-rosa": 3, "tucano-systems": 2 }
 }
 ```
 
@@ -177,3 +228,9 @@ Resposta de `GET /estatisticas`:
 ```bash
 ./mvnw test
 ```
+
+O `ApiTests` confere as rotas das quatro frentes com MockMvc, sempre num H2 em memória novo: os testes nunca mexem no banco do Supabase.
+
+## O que ficou em aberto
+
+_Anotar aqui as perguntas da apresentação que a equipe não soube responder._

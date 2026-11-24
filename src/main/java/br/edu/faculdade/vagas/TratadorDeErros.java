@@ -1,6 +1,7 @@
 package br.edu.faculdade.vagas;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -53,12 +54,25 @@ public class TratadorDeErros {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail integridade(DataIntegrityViolationException e) {
         return problema(HttpStatus.CONFLICT, "Conflito",
-                "A operação viola uma restrição do banco de dados.");
+                "O dado conflita com um que já está gravado.");
     }
 
-    @ExceptionHandler(RegraDeNegocioException.class)
-    public ProblemDetail regraDeNegocio(RegraDeNegocioException e) {
-        return problema(HttpStatus.UNPROCESSABLE_CONTENT, "Regra de negócio", e.getMessage());
+    // Um campo aponta para algo que não existe (empresa, tecnologia, vaga):
+    // 400, no mesmo formato da validação, com o campo certo.
+    @ExceptionHandler(CampoInvalidoException.class)
+    public ProblemDetail campoQueNaoExiste(CampoInvalidoException e) {
+        ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "Dados inválidos",
+                "Um ou mais campos estão inválidos.");
+        problema.setProperty("campos", Map.of(e.getCampo(), e.getMessage()));
+        return problema;
+    }
+
+    // Aula 08 · ?sort=salario: a vaga não tem esse campo, e o Spring Data
+    // recusa ao montar a consulta. Sem este handler, é 500.
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ProblemDetail ordenacaoInvalida(PropertyReferenceException e) {
+        return problema(HttpStatus.BAD_REQUEST, "Parâmetro inválido",
+                "Não dá para ordenar por '" + e.getPropertyName() + "'.");
     }
 
     private ProblemDetail problema(HttpStatus status, String titulo, String detalhe) {

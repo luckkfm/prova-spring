@@ -6,5 +6,6 @@ public record EstatisticasResposta(
         long totalDeVagas,
         long aceitamIniciante,
         Map<String, Long> porArea,
-        Map<String, Long> porSenioridade
+        Map<String, Long> porSenioridade,
+        Map<String, Long> porEmpresa
 ) { }

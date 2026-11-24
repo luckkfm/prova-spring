@@ -21,7 +21,9 @@ public class BuscaController {
     public List<VagaResposta> buscar(
             @RequestParam(required = false) String area,
             @RequestParam(required = false) String senioridade,
-            @RequestParam(required = false) Boolean aceitaIniciante) {
-        return servico.buscar(area, senioridade, aceitaIniciante);
+            @RequestParam(required = false) Boolean aceitaIniciante,
+            @RequestParam(required = false) String empresa,
+            @RequestParam(required = false) String tecnologia) {
+        return servico.buscar(area, senioridade, aceitaIniciante, empresa, tecnologia);
     }
 }

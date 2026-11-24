@@ -11,9 +11,11 @@ import java.util.List;
 public class PessoaService {
 
     private final PessoaRepository repositorio;
+    private final CandidaturaRepository candidaturas;
 
-    public PessoaService(PessoaRepository repositorio) {
+    public PessoaService(PessoaRepository repositorio, CandidaturaRepository candidaturas) {
         this.repositorio = repositorio;
+        this.candidaturas = candidaturas;
     }
 
     public List<PessoaResposta> listar() {
@@ -46,9 +48,15 @@ public class PessoaService {
         return PessoaResposta.de(pessoa);
     }
 
+    // Aula 08 · apagar a pessoa leva as candidaturas dela junto, e as duas
+    // coisas acontecem ou não acontecem. Sem @Transactional, o delete das
+    // candidaturas nem roda ("No active transaction for update or delete
+    // query"). Com ele, se o delete da pessoa falhar, as candidaturas voltam.
     @Transactional
     public void apagar(Long id) {
-        repositorio.delete(encontrar(id));
+        Pessoa pessoa = encontrar(id);
+        candidaturas.apagarTodasDaPessoa(id);
+        repositorio.delete(pessoa);
     }
 
     private Pessoa encontrar(Long id) {

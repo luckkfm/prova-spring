@@ -1,7 +1,20 @@
 @api = http://localhost:8081
 
-### Vagas: listar
+# Rode de cima para baixo, uma vez, com o banco recém-carregado. No
+# PostgreSQL o que se apaga ou cria aqui fica gravado: numa segunda rodada,
+# alguns status mudam (o 201 da pessoa vira 409, o 204 do DELETE vira 404).
+
+### frente 1 · a primeira página — 200, 5 vagas, totalDePaginas 3
 GET {{api}}/vagas
+
+### frente 1 · página 1 de 3 em 3, por título — 200
+GET {{api}}/vagas?page=1&size=3&sort=titulo,asc
+
+### frente 1 · ordenar por campo que não existe — 400
+GET {{api}}/vagas?sort=salario
+
+### frente 1 · pedir mil — vêm 20 (o teto)
+GET {{api}}/vagas?size=1000
 
 ### Vagas: buscar por id
 GET {{api}}/vagas/1
@@ -23,8 +36,28 @@ Content-Type: application/json
   "senioridade": "Pleno",
   "local": "Remoto",
   "aceitaIniciante": false,
-  "empresaSlug": "tucano-systems"
+  "empresaSlug": "tucano-systems",
+  "tecnologias": ["Java", "Spring Boot"]
 }
+
+### frente 1 · tecnologias pelo nome, sem diferença de maiúscula — 201
+POST {{api}}/vagas
+Content-Type: application/json
+
+{
+  "titulo": "Pessoa Desenvolvedora Kotlin Pleno",
+  "area": "Mobile",
+  "senioridade": "Pleno",
+  "empresaSlug": "aurora-tech",
+  "tecnologias": ["Kotlin", "java "]
+}
+
+### frente 1 · tecnologia que não existe — 400
+POST {{api}}/vagas
+Content-Type: application/json
+
+{ "titulo": "X", "area": "Mobile", "senioridade": "Pleno",
+  "empresaSlug": "aurora-tech", "tecnologias": ["Cobol"] }
 
 ### Vagas: criar com campos faltando (400)
 POST {{api}}/vagas
@@ -32,7 +65,7 @@ Content-Type: application/json
 
 {}
 
-### Vagas: criar com empresa inexistente (422)
+### Vagas: criar com empresa inexistente (400, no campo empresaSlug)
 POST {{api}}/vagas
 Content-Type: application/json
 
@@ -43,7 +76,7 @@ Content-Type: application/json
   "empresaSlug": "nao-existe"
 }
 
-### Vagas: atualizar
+### frente 1 · o PUT troca tudo, sem chamar save (o update aparece no log) — 200
 PUT {{api}}/vagas/1
 Content-Type: application/json
 
@@ -54,11 +87,15 @@ Content-Type: application/json
   "senioridade": "Pleno",
   "local": "Remoto",
   "aceitaIniciante": false,
-  "empresaSlug": "aurora-tech"
+  "empresaSlug": "aurora-tech",
+  "tecnologias": ["React", "Next.js", "TypeScript"]
 }
 
-### Vagas: apagar (204, e 404 na segunda vez)
+### Vagas: apagar vaga sem candidaturas (204, e 404 na segunda vez)
 DELETE {{api}}/vagas/12
+
+### Vagas: apagar vaga com candidaturas (409)
+DELETE {{api}}/vagas/5
 
 ### Vagas: busca por área e senioridade
 GET {{api}}/vagas/busca?area=Dados&senioridade=Júnior
@@ -69,7 +106,19 @@ GET {{api}}/vagas/busca?aceitaIniciante=true
 ### Vagas: busca sem resultado (200 com lista vazia)
 GET {{api}}/vagas/busca?area=Jogos
 
-### Estatísticas
+### frente 4 · sem filtro nenhum — 200, todas (nada de 500)
+GET {{api}}/vagas/busca
+
+### frente 4 · por tecnologia — vagas 1, 3 e 4, com as tecnologias completas
+GET {{api}}/vagas/busca?tecnologia=react
+
+### frente 4 · por empresa — vagas 3, 8 e 9
+GET {{api}}/vagas/busca?empresa=nuvem-rosa
+
+### frente 4 · dois filtros — vagas 8, 9 e 10
+GET {{api}}/vagas/busca?tecnologia=sql&area=dados
+
+### frente 4 · os números, contados pelo banco (5 selects, nenhum traz vaga)
 GET {{api}}/estatisticas
 
 ### Empresas: listar
@@ -80,6 +129,18 @@ GET {{api}}/empresas/aurora-tech
 
 ### Empresas: slug inexistente (404)
 GET {{api}}/empresas/nao-existe
+
+### frente 2 · as vagas da empresa — 200, em 2 selects
+GET {{api}}/empresas/coral-labs/vagas
+
+### frente 2 · as vagas de empresa que não existe — 404
+GET {{api}}/empresas/nao-existe/vagas
+
+### frente 2 · busca por nome — 200 com a Aurora
+GET {{api}}/empresas?nome=aur
+
+### frente 2 · nome que não existe — 200 com []
+GET {{api}}/empresas?nome=xyz
 
 ### Empresas: criar (201 + Location)
 POST {{api}}/empresas
@@ -124,7 +185,7 @@ Content-Type: application/json
 ### Empresas: apagar empresa sem vagas (204)
 DELETE {{api}}/empresas/farol-tech
 
-### Empresas: apagar empresa com vagas (409)
+### frente 2 · empresa com vagas — 409 com o motivo, e um count no log
 DELETE {{api}}/empresas/aurora-tech
 
 ### Pessoas: listar
@@ -180,5 +241,59 @@ Content-Type: application/json
   "senioridade": "Pleno"
 }
 
-### Pessoas: apagar (204, e 404 na segunda vez)
-DELETE {{api}}/pessoas/6
+### frente 3 · as candidaturas da Ana — 200 com 2
+GET {{api}}/pessoas/1/candidaturas
+
+### frente 3 · pessoa que não existe — 404
+GET {{api}}/pessoas/99/candidaturas
+
+### frente 3 · candidatar — 201, com Location
+POST {{api}}/pessoas/2/candidaturas
+Content-Type: application/json
+
+{ "vagaId": 6 }
+
+### frente 3 · a mesma vaga de novo — 409 (quem recusa é o unique do par)
+POST {{api}}/pessoas/2/candidaturas
+Content-Type: application/json
+
+{ "vagaId": 6 }
+
+### frente 3 · vaga que não existe — 400 no campo vagaId
+POST {{api}}/pessoas/2/candidaturas
+Content-Type: application/json
+
+{ "vagaId": 999 }
+
+### frente 3 · desistir da candidatura de OUTRA pessoa — 404
+DELETE {{api}}/pessoas/1/candidaturas/3
+
+### frente 3 · desistir da própria — 204, e 404 na segunda vez
+DELETE {{api}}/pessoas/3/candidaturas/4
+
+### frente 3 · lote com uma vaga que não existe — 400, e nada gravado
+POST {{api}}/pessoas/6/candidaturas/lote
+Content-Type: application/json
+
+{ "vagaIds": [6, 7, 999] }
+
+### frente 3 · e o que ficou gravado? — 200 com []
+GET {{api}}/pessoas/6/candidaturas
+
+### frente 3 · lote com vaga repetida — 409, e nada gravado
+POST {{api}}/pessoas/6/candidaturas/lote
+Content-Type: application/json
+
+{ "vagaIds": [10, 6, 10] }
+
+### frente 3 · lote válido — 201 com as duas
+POST {{api}}/pessoas/6/candidaturas/lote
+Content-Type: application/json
+
+{ "vagaIds": [6, 7] }
+
+### frente 3 · apagar a Ana — 204, com as candidaturas junto (um delete só no log)
+DELETE {{api}}/pessoas/1
+
+### frente 3 · e agora — 404
+GET {{api}}/pessoas/1/candidaturas

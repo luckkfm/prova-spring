@@ -3,11 +3,14 @@ package br.edu.faculdade.vagas;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.TreeMap;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.Map;
 
+/**
+ * Frente 4 · os números do catálogo, contados pelo banco (aula 08). Cinco
+ * consultas pequenas, e nenhuma vaga atravessa a rede.
+ */
 @Service
 @Transactional(readOnly = true)
 public class EstatisticasService {
@@ -19,16 +22,18 @@ public class EstatisticasService {
     }
 
     public EstatisticasResposta resumo() {
-        List<Vaga> todas = vagas.findAll();
         return new EstatisticasResposta(
-                todas.size(),
+                vagas.count(),
                 vagas.countByAceitaInicianteTrue(),
-                contarPor(todas, Vaga::getArea),
-                contarPor(todas, Vaga::getSenioridade));
+                comoMapa(vagas.contarPorArea()),
+                comoMapa(vagas.contarPorSenioridade()),
+                comoMapa(vagas.contarPorEmpresa()));
     }
 
-    private TreeMap<String, Long> contarPor(List<Vaga> todas, Function<Vaga, String> chave) {
-        return todas.stream()
-                .collect(Collectors.groupingBy(chave, TreeMap::new, Collectors.counting()));
+    // LinkedHashMap: as chaves saem na ordem do "order by" da consulta.
+    private Map<String, Long> comoMapa(List<Contagem> contagens) {
+        Map<String, Long> mapa = new LinkedHashMap<>();
+        contagens.forEach(c -> mapa.put(c.chave(), c.total()));
+        return mapa;
     }
 }

@@ -5,7 +5,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "empresas")
@@ -26,6 +30,14 @@ public class Empresa {
 
     @Column(length = 500)
     private String descricao;
+
+    // Aula 07 · o outro lado da relação, só para leitura: quem tem a coluna
+    // empresa_id é a Vaga (mappedBy). Nenhuma rota lê esta lista desde a aula
+    // 08 (as vagas de uma empresa vêm pelo VagaRepository, num select só), mas
+    // ela documenta a relação nos dois sentidos. Sem cascade, de propósito:
+    // apagar uma empresa não pode levar as vagas e as candidaturas junto.
+    @OneToMany(mappedBy = "empresa")
+    private List<Vaga> vagas = new ArrayList<>();
 
     protected Empresa() {
     }

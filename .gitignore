@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### a senha do banco: aula 05 ###
+.env
+.DS_Store
