@@ -6,12 +6,28 @@ Este README cobre a 2ª etapa: a API rodando num PostgreSQL (Supabase), com as t
 
 ## Quem fez cada frente
 
-| Frente | Recurso | Pessoa |
-| --- | --- | --- |
-| 1 | Vaga: CRUD, tecnologias, paginação | _preencher_ |
-| 2 | Empresa: CRUD, vagas da empresa, busca por nome | _preencher_ |
-| 3 | Pessoa e candidaturas: CRUD, lote, apagar com transação | _preencher_ |
-| 4 | Busca e estatísticas no banco | _preencher_ |
+| Frente | Recurso | Pessoa | GitHub |
+| --- | --- | --- | --- |
+| 1 | Vaga: CRUD, tecnologias, paginação | Lucas Fernandes de Moura | [@luckkfm](https://github.com/luckkfm) |
+| 2 | Empresa: CRUD, vagas da empresa, busca por nome | _preencher_ | _preencher_ |
+| 3 | Pessoa e candidaturas: CRUD, lote, apagar com transação | _preencher_ | _preencher_ |
+| 4 | Busca e estatísticas no banco | _preencher_ | _preencher_ |
+
+## Decisões da equipe
+
+| Decisão | Por quê |
+| --- | --- |
+| `GET /vagas` devolve um record `Pagina` nosso, e não o `Page` do Spring | o JSON do `Page` é detalhe interno do Spring Data e muda entre versões; o contrato da API é da equipe |
+| 5 vagas por página por padrão, teto de 20 | uma página pequena por padrão, e ninguém consegue trazer a tabela inteira com `?size=100000` |
+| tecnologias entram pelo nome, e nome desconhecido é 400 | criar na hora faria "Java", "java " e "JAVA" virarem três tecnologias e quebraria a busca |
+| o PUT de vaga troca o conjunto inteiro de tecnologias | o PUT manda o estado final do recurso |
+| vaga com candidaturas não se apaga (409) | quem se candidatou perderia o registro sem ninguém decidir; mesma regra da empresa com vagas |
+| empresa com vagas não se apaga (409), e não há `cascade` | apagar uma empresa não pode levar vagas e candidaturas junto |
+| apagar uma pessoa apaga as candidaturas dela, numa transação | a candidatura não existe sem a pessoa; um `delete` só, tudo ou nada |
+| o lote de candidaturas é `@Transactional` | se uma vaga falha, nenhuma candidatura fica gravada pela metade |
+| `open-in-view` desligado | relação LAZY lida fora do service vira erro na hora, e não N+1 escondido |
+| todos os erros em Problem Details, inclusive 405 e 415 do Spring | o cliente lê sempre o mesmo formato de erro |
+| porta 8081 | era a porta da 1ª etapa, e o `requisicoes.http` já usava |
 
 ## Tecnologias
 
@@ -177,6 +193,7 @@ Todo erro volta como `application/problem+json`:
 | 400 | campo inválido, JSON malformado, id que não é número, `sort` por campo que não existe, ou um campo que aponta para algo que não existe (empresa, tecnologia, vaga) |
 | 404 | recurso não encontrado |
 | 409 | slug, e-mail ou candidatura repetidos; empresa com vagas ou vaga com candidaturas sendo apagada |
+| 405 / 415 | método HTTP que a rota não aceita, ou corpo que não é JSON |
 
 Exemplo de `POST /vagas` com uma tecnologia que não existe:
 
@@ -229,7 +246,7 @@ Resposta de `GET /estatisticas`:
 ./mvnw test
 ```
 
-O `ApiTests` confere as rotas das quatro frentes com MockMvc, sempre num H2 em memória novo: os testes nunca mexem no banco do Supabase.
+O único teste é o `contextLoads` que veio do Initializr: ele sobe a aplicação inteira. A conferência das rotas é o `requisicoes.http`, rodado de cima para baixo.
 
 ## O que ficou em aberto
 
