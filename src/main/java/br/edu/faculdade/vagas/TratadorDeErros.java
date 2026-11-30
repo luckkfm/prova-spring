@@ -1,5 +1,7 @@
 package br.edu.faculdade.vagas;
 
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
@@ -13,6 +15,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+// Os erros da API, todos em Problem Details. @Order: este tratador vem antes
+// do padrão do Spring (spring.mvc.problemdetails.enabled), que só responde o
+// que ele não trata (405, 415, rota que não existe), senão o 400 perderia os
+// "campos".
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
 public class TratadorDeErros {
 
