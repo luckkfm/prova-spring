@@ -6,14 +6,22 @@ Este README cobre a 2ª etapa: a API rodando num PostgreSQL (Supabase), com as t
 
 ## Quem fez cada frente
 
+O projeto foi feito por uma pessoa só, que assumiu as quatro frentes.
+
 | Frente | Recurso | Pessoa | GitHub |
 | --- | --- | --- | --- |
 | 1 | Vaga: CRUD, tecnologias, paginação | Lucas Fernandes de Moura | [@luckkfm](https://github.com/luckkfm) |
-| 2 | Empresa: CRUD, vagas da empresa, busca por nome | _preencher_ | _preencher_ |
-| 3 | Pessoa e candidaturas: CRUD, lote, apagar com transação | _preencher_ | _preencher_ |
-| 4 | Busca e estatísticas no banco | _preencher_ | _preencher_ |
+| 2 | Empresa: CRUD, vagas da empresa, busca por nome | Lucas Fernandes de Moura | [@luckkfm](https://github.com/luckkfm) |
+| 3 | Pessoa e candidaturas: CRUD, lote, apagar com transação | Lucas Fernandes de Moura | [@luckkfm](https://github.com/luckkfm) |
+| 4 | Busca e estatísticas no banco | Lucas Fernandes de Moura | [@luckkfm](https://github.com/luckkfm) |
 
-## Decisões da equipe
+### Sobre o histórico do Git
+
+- Os dois primeiros commits (autora Nicoly-Almeida) são a base do projeto cedida pela professora: a API de referência no ponto das aulas 02 e 04.
+- Os commits de 13/10 aparecem com o autor DiogoBruno06, mas foram feitos por Lucas: o Git estava configurado com a conta errada quando eles foram enviados.
+- Os commits a partir de 24/11 estão no usuário correto, [@luckkfm](https://github.com/luckkfm).
+
+## Decisões do projeto
 
 | Decisão | Por quê |
 | --- | --- |
